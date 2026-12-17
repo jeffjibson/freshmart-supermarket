@@ -54,14 +54,12 @@ pipeline {
                 echo "Building FreshMart Docker images version ${APP_VERSION}..."
                 script {
                     runPlatformCmd(
-                        """
-                        docker build -t ${BACKEND_IMAGE}:${APP_VERSION} -t ${BACKEND_IMAGE}:latest ./backend
-                        docker build -t ${FRONTEND_IMAGE}:${APP_VERSION} -t ${FRONTEND_IMAGE}:latest ./frontend
-                        """,
-                        """
-                        docker build -t %BACKEND_IMAGE%:%APP_VERSION% -t %BACKEND_IMAGE%:latest ./backend && ^
-                        docker build -t %FRONTEND_IMAGE%:%APP_VERSION% -t %FRONTEND_IMAGE%:latest ./frontend
-                        """
+                        "docker build -t ${BACKEND_IMAGE}:${APP_VERSION} -t ${BACKEND_IMAGE}:latest ./backend",
+                        "docker build -t %BACKEND_IMAGE%:%APP_VERSION% -t %BACKEND_IMAGE%:latest ./backend"
+                    )
+                    runPlatformCmd(
+                        "docker build -t ${FRONTEND_IMAGE}:${APP_VERSION} -t ${FRONTEND_IMAGE}:latest ./frontend",
+                        "docker build -t %FRONTEND_IMAGE%:%APP_VERSION% -t %FRONTEND_IMAGE%:latest ./frontend"
                     )
                 }
             }
@@ -73,16 +71,8 @@ pipeline {
                 echo "Running unit tests inside backend container..."
                 script {
                     runPlatformCmd(
-                        """
-                        docker run --rm --user root \
-                            -v "\$(pwd)/backend:/app" \
-                            -w /app \
-                            ${BACKEND_IMAGE}:${APP_VERSION} \
-                            sh -c "pip install --no-cache-dir -q -r requirements-dev.txt && pytest tests/unit -v --junitxml=/app/junit-unit.xml"
-                        """,
-                        """
-                        docker run --rm --user root -v "%WORKSPACE%\\backend:/app" -w /app %BACKEND_IMAGE%:%APP_VERSION% sh -c "pip install --no-cache-dir -q -r requirements-dev.txt && pytest tests/unit -v --junitxml=/app/junit-unit.xml"
-                        """
+                        "docker run --rm --user root -v \"\$(pwd)/backend:/app\" -w /app ${BACKEND_IMAGE}:${APP_VERSION} sh -c \"pip install --no-cache-dir -q -r requirements-dev.txt && pytest tests/unit -v --junitxml=/app/junit-unit.xml\"",
+                        "docker run --rm --user root -v \"%WORKSPACE%\\backend:/app\" -w /app %BACKEND_IMAGE%:%APP_VERSION% sh -c \"pip install --no-cache-dir -q -r requirements-dev.txt && pytest tests/unit -v --junitxml=/app/junit-unit.xml\""
                     )
                 }
             }
@@ -120,19 +110,16 @@ pipeline {
                 echo "Running Bandit (Python SAST), Semgrep, and Trivy vulnerability scans..."
                 script {
                     runPlatformCmd(
-                        """
-                        docker run --rm -v "\$(pwd):/src" -w /src python:3.13-slim sh -c \
-                            "pip install --no-cache-dir -q bandit && bandit -c .bandit -r backend/app -f json -o bandit-report.json && bandit -c .bandit -r backend/app"
-                        docker run --rm -v "\$(pwd):/src" semgrep/semgrep:latest \
-                            semgrep --config p/python --config p/javascript --error --json --output /src/semgrep-report.json /src/backend/app /src/frontend
-                        docker run --rm -v "\$(pwd):/src" \
-                            aquasec/trivy:latest fs --exit-code 1 --severity CRITICAL,HIGH --no-progress /src
-                        """,
-                        """
-                        docker run --rm -v "%WORKSPACE%:/src" -w /src python:3.13-slim sh -c "pip install --no-cache-dir -q bandit && bandit -c .bandit -r backend/app -f json -o bandit-report.json && bandit -c .bandit -r backend/app" && ^
-                        docker run --rm -v "%WORKSPACE%:/src" semgrep/semgrep:latest semgrep --config p/python --config p/javascript --error --json --output /src/semgrep-report.json /src/backend/app /src/frontend && ^
-                        docker run --rm -v "%WORKSPACE%:/src" aquasec/trivy:latest fs --exit-code 1 --severity CRITICAL,HIGH --no-progress /src
-                        """
+                        "docker run --rm -v \"\$(pwd):/src\" -w /src python:3.13-slim sh -c \"pip install --no-cache-dir -q bandit && bandit -c .bandit -r backend/app -f json -o bandit-report.json && bandit -c .bandit -r backend/app\"",
+                        "docker run --rm -v \"%WORKSPACE%:/src\" -w /src python:3.13-slim sh -c \"pip install --no-cache-dir -q bandit && bandit -c .bandit -r backend/app -f json -o bandit-report.json && bandit -c .bandit -r backend/app\""
+                    )
+                    runPlatformCmd(
+                        "docker run --rm -v \"\$(pwd):/src\" semgrep/semgrep:latest semgrep --config p/python --config p/javascript --error --json --output /src/semgrep-report.json /src/backend/app /src/frontend",
+                        "docker run --rm -v \"%WORKSPACE%:/src\" semgrep/semgrep:latest semgrep --config p/python --config p/javascript --error --json --output /src/semgrep-report.json /src/backend/app /src/frontend"
+                    )
+                    runPlatformCmd(
+                        "docker run --rm -v \"\$(pwd):/src\" aquasec/trivy:latest fs --exit-code 1 --severity CRITICAL,HIGH --no-progress /src",
+                        "docker run --rm -v \"%WORKSPACE%:/src\" aquasec/trivy:latest fs --exit-code 1 --severity CRITICAL,HIGH --no-progress /src"
                     )
                 }
             }
@@ -154,44 +141,19 @@ pipeline {
                             "docker compose up -d --build"
                         )
                     } else if (params.DEPLOY_TARGET == 'kubernetes') {
-                        runPlatformCmd(
-                            """
-                            minikube image load ${BACKEND_IMAGE}:${APP_VERSION} || true
-                            minikube image load ${FRONTEND_IMAGE}:${APP_VERSION} || true
-                            kubectl apply -f k8s/
-                            kubectl set image deployment/freshmart-backend backend=${BACKEND_IMAGE}:${APP_VERSION} -n ${K8S_NAMESPACE}
-                            kubectl set image deployment/freshmart-frontend frontend=${FRONTEND_IMAGE}:${APP_VERSION} -n ${K8S_NAMESPACE}
-                            kubectl rollout status deployment/freshmart-backend -n ${K8S_NAMESPACE} --timeout=120s
-                            kubectl rollout status deployment/freshmart-frontend -n ${K8S_NAMESPACE} --timeout=120s
-                            """,
-                            """
-                            minikube image load %BACKEND_IMAGE%:%APP_VERSION% && ^
-                            minikube image load %FRONTEND_IMAGE%:%APP_VERSION% && ^
-                            kubectl apply -f k8s/ && ^
-                            kubectl set image deployment/freshmart-backend backend=%BACKEND_IMAGE%:%APP_VERSION% -n %K8S_NAMESPACE% && ^
-                            kubectl set image deployment/freshmart-frontend frontend=%FRONTEND_IMAGE%:%APP_VERSION% -n %K8S_NAMESPACE% && ^
-                            kubectl rollout status deployment/freshmart-backend -n %K8S_NAMESPACE% --timeout=120s && ^
-                            kubectl rollout status deployment/freshmart-frontend -n %K8S_NAMESPACE% --timeout=120s
-                            """
-                        )
+                        runPlatformCmd("minikube image load ${BACKEND_IMAGE}:${APP_VERSION} || true", "minikube image load %BACKEND_IMAGE%:%APP_VERSION%")
+                        runPlatformCmd("minikube image load ${FRONTEND_IMAGE}:${APP_VERSION} || true", "minikube image load %FRONTEND_IMAGE%:%APP_VERSION%")
+                        runPlatformCmd("kubectl apply -f k8s/", "kubectl apply -f k8s/")
+                        runPlatformCmd("kubectl set image deployment/freshmart-backend backend=${BACKEND_IMAGE}:${APP_VERSION} -n ${K8S_NAMESPACE}", "kubectl set image deployment/freshmart-backend backend=%BACKEND_IMAGE%:%APP_VERSION% -n %K8S_NAMESPACE%")
+                        runPlatformCmd("kubectl set image deployment/freshmart-frontend frontend=${FRONTEND_IMAGE}:${APP_VERSION} -n ${K8S_NAMESPACE}", "kubectl set image deployment/freshmart-frontend frontend=%FRONTEND_IMAGE%:%APP_VERSION% -n %K8S_NAMESPACE%")
+                        runPlatformCmd("kubectl rollout status deployment/freshmart-backend -n ${K8S_NAMESPACE} --timeout=120s", "kubectl rollout status deployment/freshmart-backend -n %K8S_NAMESPACE% --timeout=120s")
+                        runPlatformCmd("kubectl rollout status deployment/freshmart-frontend -n ${K8S_NAMESPACE} --timeout=120s", "kubectl rollout status deployment/freshmart-frontend -n %K8S_NAMESPACE% --timeout=120s")
                     } else if (params.DEPLOY_TARGET == 'helm') {
+                        runPlatformCmd("minikube image load ${BACKEND_IMAGE}:${APP_VERSION} || true", "minikube image load %BACKEND_IMAGE%:%APP_VERSION%")
+                        runPlatformCmd("minikube image load ${FRONTEND_IMAGE}:${APP_VERSION} || true", "minikube image load %FRONTEND_IMAGE%:%APP_VERSION%")
                         runPlatformCmd(
-                            """
-                            minikube image load ${BACKEND_IMAGE}:${APP_VERSION} || true
-                            minikube image load ${FRONTEND_IMAGE}:${APP_VERSION} || true
-                            helm upgrade --install freshmart ./helm/freshmart \
-                                --namespace ${K8S_NAMESPACE} \
-                                --create-namespace \
-                                --set backend.image.tag=${APP_VERSION} \
-                                --set frontend.image.tag=${APP_VERSION} \
-                                --set backend.env.APP_ENV=${params.APP_ENV} \
-                                --atomic --wait --timeout 180s
-                            """,
-                            """
-                            minikube image load %BACKEND_IMAGE%:%APP_VERSION% && ^
-                            minikube image load %FRONTEND_IMAGE%:%APP_VERSION% && ^
-                            helm upgrade --install freshmart ./helm/freshmart --namespace %K8S_NAMESPACE% --create-namespace --set backend.image.tag=%APP_VERSION% --set frontend.image.tag=%APP_VERSION% --set backend.env.APP_ENV=%APP_ENV% --atomic --wait --timeout 180s
-                            """
+                            "helm upgrade --install freshmart ./helm/freshmart --namespace ${K8S_NAMESPACE} --create-namespace --set backend.image.tag=${APP_VERSION} --set frontend.image.tag=${APP_VERSION} --set backend.env.APP_ENV=${params.APP_ENV} --atomic --wait --timeout 180s",
+                            "helm upgrade --install freshmart ./helm/freshmart --namespace %K8S_NAMESPACE% --create-namespace --set backend.image.tag=%APP_VERSION% --set frontend.image.tag=%APP_VERSION% --set backend.env.APP_ENV=%APP_ENV% --atomic --wait --timeout 180s"
                         )
                     }
                 }
