@@ -15,6 +15,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    user: root
     depends_on:
       test-db:
         condition: service_healthy

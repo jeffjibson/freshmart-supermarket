@@ -1,4 +1,5 @@
-[bandit]
-targets: backend/app
-exclude: backend/tests
+targets:
+  - backend/app
+exclude_dirs:
+  - backend/tests
 skips: []
