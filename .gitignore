@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+junit-*.xml
+*.db
+*.sqlite3
+
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# Build & Packaging Artifacts
+dist/
+*.tgz
+bandit-report.json
+trivy-report.json
+semgrep-report.json
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,4 @@
+[bandit]
+targets: backend/app
+exclude: backend/tests
+skips: []

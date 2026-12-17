@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FreshMart Kigali | Supermarket Management System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">FM</span>
+      <div>
+        <h1>FreshMart Kigali</h1>
+        <p class="subtitle">POS • Inventory • Suppliers • Loyalty • Daily Reports</p>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <div id="branchControl" class="branch-control hidden">
+        <label for="branchSelect">Active Branch:</label>
+        <select id="branchSelect"></select>
+      </div>
+      <span id="userBadge" class="user-pill hidden"></span>
+      <button id="logoutBtn" class="btn btn-secondary btn-sm hidden">Logout</button>
+      <span id="apiStatus" class="status-pill">Checking API...</span>
+    </div>
+  </header>
+
+  <section id="loginSection" class="login-wrapper">
+    <div class="card login-card">
+      <h2>Staff Sign In</h2>
+      <p class="meta">Sign in with your FreshMart Kigali staff account.</p>
+      <div id="loginError" class="toast error hidden" role="alert"></div>
+      <form id="loginForm" class="stack-form">
+        <label>
+          Username
+          <input type="text" id="loginUsername" name="username" placeholder="admin / cashier / inventory" required />
+        </label>
+        <label>
+          Password
+          <input type="password" id="loginPassword" name="password" placeholder="Enter password" required />
+        </label>
+        <button type="submit" class="btn btn-primary">Sign In</button>
+      </form>
+
+      <div class="demo-accounts">
+        <p class="demo-title">Quick-Fill Demo Accounts:</p>
+        <div class="demo-grid">
+          <button type="button" class="btn btn-secondary btn-sm demo-fill" data-user="admin" data-pass="admin123">
+            Admin (All Access)
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm demo-fill" data-user="cashier" data-pass="cashier123">
+            Cashier (POS &amp; Loyalty)
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm demo-fill" data-user="inventory" data-pass="inventory123">
+            Inventory Mgr (Stock &amp; Orders)
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="appShell" class="hidden">
+  <nav class="tabs" aria-label="Primary Navigation">
+    <button class="tab-btn active" data-tab="pos">Point of Sale (POS)</button>
+    <button class="tab-btn" data-tab="inventory">Inventory Control</button>
+    <button class="tab-btn" data-tab="suppliers">Supplier Orders</button>
+    <button class="tab-btn" data-tab="loyalty">Customer Loyalty</button>
+    <button class="tab-btn" data-tab="reports">Daily Sales Report</button>
+  </nav>
+
+  <main class="container">
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <!-- POS TAB -->
+    <section id="tab-pos" class="tab-panel active">
+      <div class="pos-layout">
+        <div class="card">
+          <div class="card-header">
+            <h2>Branch Product Catalog</h2>
+            <button class="btn btn-secondary" id="refreshPosBtn">Refresh</button>
+          </div>
+          <div id="posProductGrid" class="product-grid"></div>
+        </div>
+
+        <div class="card cart-card">
+          <h2>Current Basket</h2>
+          <div class="form-group">
+            <label for="posCustomerSelect">Loyalty Customer (optional)</label>
+            <select id="posCustomerSelect">
+              <option value="">Walk-in Customer</option>
+            </select>
+          </div>
+          <ul id="cartItems" class="cart-list"></ul>
+          <div class="cart-summary">
+            <div class="summary-row"><span>Subtotal</span><strong id="cartSubtotal">0 RWF</strong></div>
+            <div class="summary-row"><span>VAT (18%)</span><strong id="cartVat">0 RWF</strong></div>
+            <div class="summary-row total"><span>Total</span><strong id="cartTotal">0 RWF</strong></div>
+          </div>
+          <div class="cart-actions">
+            <button id="clearCartBtn" class="btn btn-secondary">Clear</button>
+            <button id="checkoutBtn" class="btn btn-primary">Complete Sale</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVENTORY TAB -->
+    <section id="tab-inventory" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2>Stock Levels &amp; Low-Stock Alerts</h2>
+            <label class="checkbox-label">
+              <input type="checkbox" id="lowStockOnly" /> Low stock only
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Product</th>
+                  <th>Branch</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Add New Product</h2>
+          <form id="addProductForm" class="stack-form">
+            <label>SKU <input type="text" name="sku" placeholder="FM-JUICE-009" required /></label>
+            <label>Product Name <input type="text" name="name" placeholder="Inyange Passion Juice 1L" required /></label>
+            <label>Category <input type="text" name="category" placeholder="Beverages" required /></label>
+            <label>Unit Price (RWF) <input type="number" name="unit_price" min="0" required /></label>
+            <label>Initial Stock <input type="number" name="stock_quantity" min="0" value="20" required /></label>
+            <label>Reorder Level <input type="number" name="reorder_level" min="0" value="10" required /></label>
+            <button type="submit" class="btn btn-primary">Add Product</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUPPLIERS TAB -->
+    <section id="tab-suppliers" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <h2>Supplier Purchase Orders</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Supplier</th>
+                  <th>Product</th>
+                  <th>Qty</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Create Purchase Order</h2>
+          <form id="createOrderForm" class="stack-form">
+            <label>Supplier <select name="supplier_id" id="orderSupplierSelect" required></select></label>
+            <label>Product <select name="product_id" id="orderProductSelect" required></select></label>
+            <label>Quantity <input type="number" name="quantity" min="1" value="25" required /></label>
+            <label>Unit Cost (RWF) <input type="number" name="unit_cost" min="0" value="1200" required /></label>
+            <button type="submit" class="btn btn-primary">Place Order</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOYALTY TAB -->
+    <section id="tab-loyalty" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <h2>Customer Loyalty Directory</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Phone</th>
+                  <th>Points</th>
+                  <th>Tier</th>
+                </tr>
+              </thead>
+              <tbody id="customersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Register Loyalty Member</h2>
+          <form id="addCustomerForm" class="stack-form">
+            <label>Full Name <input type="text" name="full_name" placeholder="Eric Ndayishimiye" required /></label>
+            <label>Phone <input type="text" name="phone" placeholder="+250788999000" required /></label>
+            <label>Email <input type="email" name="email" placeholder="eric@example.rw" /></label>
+            <button type="submit" class="btn btn-primary">Register Customer</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- REPORTS TAB -->
+    <section id="tab-reports" class="tab-panel">
+      <div class="kpi-grid">
+        <div class="kpi-card"><span>Today's Revenue</span><strong id="kpiRevenue">0 RWF</strong></div>
+        <div class="kpi-card"><span>Transactions</span><strong id="kpiTransactions">0</strong></div>
+        <div class="kpi-card"><span>VAT Collected</span><strong id="kpiVat">0 RWF</strong></div>
+        <div class="kpi-card"><span>Low-Stock Alerts</span><strong id="kpiLowStock">0</strong></div>
+      </div>
+
+      <div class="grid-two">
+        <div class="card">
+          <h2>Revenue by Kigali Branch</h2>
+          <table>
+            <thead>
+              <tr><th>Code</th><th>Branch</th><th>Transactions</th><th>Revenue</th></tr>
+            </thead>
+            <tbody id="branchReportBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Recent Sales</h2>
+          <table>
+            <thead>
+              <tr><th>#</th><th>Branch</th><th>Customer</th><th>Total</th></tr>
+            </thead>
+            <tbody id="recentSalesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card staff-card">
+        <h2>Staff Accounts &amp; Roles</h2>
+        <table>
+          <thead>
+            <tr><th>Username</th><th>Full Name</th><th>Role</th></tr>
+          </thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

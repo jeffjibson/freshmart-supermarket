@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: freshmart-backend
+  namespace: freshmart
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: freshmart-backend
+  template:
+    metadata:
+      labels:
+        app: freshmart-backend
+    spec:
+      containers:
+        - name: backend
+          image: freshmart-backend:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: freshmart-config
+            - secretRef:
+                name: freshmart-secrets
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: freshmart-backend
+  namespace: freshmart
+spec:
+  selector:
+    app: freshmart-backend
+  ports:
+    - port: 5000
+      targetPort: 5000
+  type: ClusterIP

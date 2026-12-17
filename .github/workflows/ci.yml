@@ -1,0 +1,104 @@
+name: FreshMart CI & SAST
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests-and-lint:
+    name: Unit Tests & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements-dev.txt
+
+      - name: Lint with flake8
+        run: flake8 backend/app backend/tests --max-line-length=120
+
+      - name: Run Unit Tests
+        working-directory: backend
+        run: pytest tests/unit -v --junitxml=junit-unit.xml
+
+  integration-tests:
+    name: Integration Tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: freshmart_test
+          POSTGRES_USER: freshmart_test
+          POSTGRES_PASSWORD: freshmart_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements-dev.txt
+
+      - name: Run Integration Tests against PostgreSQL
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql://freshmart_test:freshmart_test_password@localhost:5432/freshmart_test
+        run: pytest tests/integration -v --junitxml=junit-integration.xml
+
+  sast-security-scan:
+    name: SAST Security Testing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run Bandit SAST
+        run: |
+          pip install bandit
+          bandit -c .bandit -r backend/app
+
+      - name: Run Semgrep SAST
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: p/python p/javascript p/dockerfile
+
+      - name: Run Trivy Config & Filesystem Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+  docker-build-verify:
+    name: Verify Docker Builds
+    needs: [unit-tests-and-lint, integration-tests, sast-security-scan]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Backend & Frontend Images
+        run: |
+          docker build -t freshmart-backend:ci ./backend
+          docker build -t freshmart-frontend:ci ./frontend

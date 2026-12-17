@@ -1,0 +1,11 @@
+apiVersion: v2
+name: freshmart
+description: Helm chart for FreshMart Supermarket Management System (Web UI, REST API, PostgreSQL)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - freshmart
+  - supermarket
+  - pos
+  - kigali

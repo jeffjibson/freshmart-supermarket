@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "freshmart.fullname" . }}-config
+  labels:
+    {{- include "freshmart.labels" . | nindent 4 }}
+data:
+  APP_ENV: {{ .Values.backend.env.APP_ENV | quote }}
+  APP_VERSION: {{ .Chart.AppVersion | quote }}
+  BACKEND_PORT: {{ .Values.backend.service.port | quote }}
+  VAT_RATE: {{ .Values.backend.env.VAT_RATE | quote }}
+  LOYALTY_RATE_RWF: {{ .Values.backend.env.LOYALTY_RATE_RWF | quote }}
+  POSTGRES_DB: {{ .Values.postgres.database | quote }}
+  POSTGRES_USER: {{ .Values.postgres.username | quote }}
+  API_UPSTREAM: "{{ include "freshmart.fullname" . }}-backend:{{ .Values.backend.service.port }}"
